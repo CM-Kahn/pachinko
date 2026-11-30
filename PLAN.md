@@ -32,8 +32,10 @@ The things that make a great pachinko game, and that this one must get right:
    counters (seven bars plus a decimal point per digit), a framed playfield.
 5. **Clear scoring.**
    - **Balls Remaining** — balls the player has to shoot.
-   - **Balls Awarded** — total balls won on this device. It is saved and carries over between
-     visits rather than resetting each time.
+   - **Balls Awarded** — total balls won on this device.
+   - Both counters are saved on the device and carry over between visits (balls still on the
+     board or still being paid out when the app closes are kept). **Reset** in Settings
+     (tap twice) puts them back to 250 and 0.
    - No high score: the owner decided the game is better without one.
 
 ## 2. Retro theme (original)

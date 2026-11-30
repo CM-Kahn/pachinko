@@ -9,12 +9,12 @@ import { fitCabinet } from './layout';
 import type { Simulation } from './physics/sim';
 import { FixedStepper } from './physics/world';
 import { loadSettings, saveSettings, type Settings } from './settings';
-import { STARTING_BALLS, newGameState, saveProgress } from './state';
+import { STARTING_BALLS, freshGameState, newGameState, saveProgress, type GameState } from './state';
 import { COLORS } from './theme';
 import { BoardView } from './ui/boardView';
 import { Cabinet, REFILL } from './ui/cabinet';
 import { FULL_PULL_DRAG } from './ui/launcherView';
-import { DONE_BUTTON, LUCK_TRACK, PAYOUT_BUTTONS, SOUND_SWITCH, VOLUME_TRACK } from './ui/settingsPanel';
+import { DONE_BUTTON, LUCK_TRACK, PAYOUT_BUTTONS, RESET_BUTTON, SOUND_SWITCH, VOLUME_TRACK } from './ui/settingsPanel';
 
 /** Sharp on Retina screens without paying for more pixels than anyone can see. */
 const MAX_PIXEL_RATIO = 3;
@@ -43,6 +43,8 @@ interface DebugInfo {
   fullPull: number;
   settings: Settings;
   settingsOpen: boolean;
+  /** True while Settings' reset button waits for its second tap. */
+  resetPending: boolean;
   /** True once the browser has let sound start. */
   soundRunning: boolean;
   /** Where the settings controls are, in CSS pixels. */
@@ -54,6 +56,7 @@ interface DebugInfo {
     luckLeft: { x: number; y: number };
     luckRight: { x: number; y: number };
     done: { x: number; y: number };
+    reset: { x: number; y: number };
     payout: Record<string, { x: number; y: number }>;
     refill: { x: number; y: number };
   };
@@ -93,6 +96,7 @@ async function start(): Promise<void> {
   const startBalls = Number(params.get('balls'));
   if (Number.isInteger(startBalls) && startBalls > 0 && startBalls <= STARTING_BALLS) state.ballsRemaining = startBalls;
   const logic = new LauncherLogic();
+  let pendingShot: number | null = null;
   const board = loadBoard(classic as unknown as BoardSpec);
   let sim: Simulation | null = null;
 
@@ -131,6 +135,15 @@ async function start(): Promise<void> {
       sound.unlock();
       sound.pour();
     },
+    () => {
+      // Reset from Settings: both counters back to a fresh start, and the board cleared.
+      Object.assign(state, freshGameState());
+      sim?.clear();
+      machine.reset();
+      pendingShot = null;
+      sound.unlock();
+      sound.pour();
+    },
   );
   cabinet.boardLayer.addChild(boardView);
   app.stage.addChild(cabinet);
@@ -155,11 +168,28 @@ async function start(): Promise<void> {
 
   const stress = Number(params.get('stress')) || 0;
   const stepper = new FixedStepper();
-  let pendingShot: number | null = null;
-  let savedAwarded = state.ballsAwarded;
+  let saved = '';
   let emptyFor = 0;
   let fps = 60;
   let physicsMs = 0;
+
+  /**
+   * What to keep if the app is closed right now. Balls still on the board and winnings
+   * still trickling in count as the player's, so closing mid-play never loses any.
+   */
+  const snapshot = (): GameState => ({
+    ballsRemaining: state.ballsRemaining + world.balls.length + machine.owedBalls,
+    ballsAwarded: state.ballsAwarded + machine.owedBalls,
+  });
+  const save = (): void => {
+    const now = snapshot();
+    const text = `${now.ballsRemaining}/${now.ballsAwarded}`;
+    if (text === saved) return;
+    saved = text;
+    saveProgress(now);
+  };
+  // Phones can close a backgrounded app without warning, so save on the way out too.
+  window.addEventListener('pagehide', save);
 
   const events = {
     onHit: (kind: Parameters<Sound['hit']>[0], speed: number, x: number) => sound.hit(kind, speed, x),
@@ -214,10 +244,7 @@ async function start(): Promise<void> {
       cabinet.refill.visible = false;
     }
 
-    if (state.ballsAwarded !== savedAwarded) {
-      savedAwarded = state.ballsAwarded;
-      saveProgress(state);
-    }
+    save();
 
     cabinet.launcher.update(dt);
     boardView.sync(world.balls);
@@ -228,7 +255,10 @@ async function start(): Promise<void> {
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) cabinet.launcher.cancel();
+    if (document.hidden) {
+      cabinet.launcher.cancel();
+      save();
+    }
   });
 
   window.__pachinko = () => {
@@ -243,6 +273,7 @@ async function start(): Promise<void> {
     return {
       settings: { ...settings },
       settingsOpen: cabinet.settingsPanel.isOpen,
+      resetPending: cabinet.settingsPanel.resetPending,
       soundRunning: sound.running,
       ui: {
         settingsButton: at(button.x + 120, button.y + 31),
@@ -252,6 +283,7 @@ async function start(): Promise<void> {
         luckLeft: at(LUCK_TRACK.x0, LUCK_TRACK.y),
         luckRight: at(LUCK_TRACK.x1, LUCK_TRACK.y),
         done: at(DONE_BUTTON.x + DONE_BUTTON.w / 2, DONE_BUTTON.y + DONE_BUTTON.h / 2),
+        reset: at(RESET_BUTTON.x + RESET_BUTTON.w / 2, RESET_BUTTON.y + RESET_BUTTON.h / 2),
         payout: Object.fromEntries(PAYOUT_BUTTONS.map((b) => [String(b.value), at(b.x + b.w / 2, b.y + b.h / 2)])),
         refill: at(REFILL.x, REFILL.buttonY),
       },

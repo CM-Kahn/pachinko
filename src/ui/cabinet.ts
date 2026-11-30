@@ -141,7 +141,7 @@ export class Cabinet extends Container {
   private readonly bulbs = new Graphics();
   private litBulbs = -1;
 
-  constructor(logic: LauncherLogic, settings: Settings, onSettingsChange: (settings: Settings) => void, onRefill: () => void) {
+  constructor(logic: LauncherLogic, settings: Settings, onSettingsChange: (settings: Settings) => void, onRefill: () => void, onReset: () => void) {
     super();
 
     // Cabinet body.
@@ -192,7 +192,7 @@ export class Cabinet extends Container {
     this.ballsAwarded.position.set(p.x + 44, p.y + 190);
     this.addChild(this.ballsRemaining, this.ballsAwarded);
 
-    this.settingsPanel = new SettingsPanel(settings, onSettingsChange, () => undefined);
+    this.settingsPanel = new SettingsPanel(settings, onSettingsChange, () => undefined, onReset);
     this.settingsButton = new PushButton('SETTINGS', () => this.settingsPanel.open());
     this.settingsButton.position.set(p.x + 44, p.y + 380);
     this.addChild(this.settingsButton);

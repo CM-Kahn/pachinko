@@ -188,12 +188,33 @@ test('a catch pays, flips its tulip and is remembered', async ({ page }, testInf
   i = await info(page);
   expect(i.tulipsOpen['tulip-upper-left']).toBe(false);
 
-  // Balls Awarded carries over to the next visit; the tray starts fresh.
+  // Both counters carry over to the next visit.
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
   i = await info(page);
   expect(i.ballsAwarded).toBe(10);
+  expect(i.ballsRemaining).toBe(260);
+
+  // Settings → Reset asks for a second tap, then starts both counters afresh.
+  await page.mouse.click(i.ui.settingsButton.x, i.ui.settingsButton.y);
+  await expect.poll(async () => (await info(page)).settingsOpen).toBe(true);
+  await page.mouse.click(i.ui.reset.x, i.ui.reset.y);
+  await expect.poll(async () => (await info(page)).resetPending).toBe(true);
+  expect((await info(page)).ballsAwarded).toBe(10);
+  await page.screenshot({ path: testInfo.outputPath('reset-armed.png') });
+  // Left alone, it stops waiting for the second tap.
+  await expect.poll(async () => (await info(page)).resetPending, { timeout: 10_000 }).toBe(false);
+  expect((await info(page)).ballsAwarded).toBe(10);
+  await page.mouse.click(i.ui.reset.x, i.ui.reset.y);
+  await page.mouse.click(i.ui.reset.x, i.ui.reset.y);
+  await expect.poll(async () => (await info(page)).ballsAwarded).toBe(0);
+  i = await info(page);
   expect(i.ballsRemaining).toBe(250);
+  expect(Object.values(i.tulipsOpen)).toEqual([false, false, false, false]);
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
+  i = await info(page);
+  expect([i.ballsRemaining, i.ballsAwarded]).toEqual([250, 0]);
   expect(problems).toEqual([]);
 });
 

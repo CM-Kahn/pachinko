@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STARTING_BALLS, newGameState, parseAwarded, saveProgress } from './state';
+import { STARTING_BALLS, freshGameState, newGameState, parseProgress, saveProgress } from './state';
 
 function memoryStore(): { getItem(k: string): string | null; setItem(k: string, v: string): void } {
   const data = new Map<string, string>();
@@ -12,17 +12,26 @@ describe('game state', () => {
     expect(newGameState(null)).toEqual({ ballsRemaining: STARTING_BALLS, ballsAwarded: 0 });
   });
 
-  it('carries Balls Awarded over to the next visit, with a fresh tray', () => {
+  it('carries both counters over to the next visit', () => {
     const store = memoryStore();
     saveProgress({ ballsRemaining: 12, ballsAwarded: 1234 }, store);
-    expect(newGameState(store)).toEqual({ ballsRemaining: STARTING_BALLS, ballsAwarded: 1234 });
+    expect(newGameState(store)).toEqual({ ballsRemaining: 12, ballsAwarded: 1234 });
+  });
+
+  it('keeps an empty tray empty (the refill card offers more)', () => {
+    const store = memoryStore();
+    saveProgress({ ballsRemaining: 0, ballsAwarded: 50 }, store);
+    expect(newGameState(store)).toEqual({ ballsRemaining: 0, ballsAwarded: 50 });
+  });
+
+  it('gives a full tray to saves from before Balls Remaining was kept', () => {
+    expect(parseProgress('{"ballsAwarded":300}')).toEqual({ ballsRemaining: STARTING_BALLS, ballsAwarded: 300 });
   });
 
   it('ignores damaged saved data', () => {
-    expect(parseAwarded('nope')).toBe(0);
-    expect(parseAwarded('{"ballsAwarded":-5}')).toBe(0);
-    expect(parseAwarded('{"ballsAwarded":"many"}')).toBe(0);
-    expect(parseAwarded('{"ballsAwarded":7.9}')).toBe(7);
-    expect(parseAwarded(null)).toBe(0);
+    expect(parseProgress('nope')).toEqual(freshGameState());
+    expect(parseProgress('{"ballsAwarded":-5,"ballsRemaining":"lots"}')).toEqual(freshGameState());
+    expect(parseProgress('{"ballsAwarded":7.9,"ballsRemaining":3.2}')).toEqual({ ballsRemaining: 3, ballsAwarded: 7 });
+    expect(parseProgress(null)).toEqual(freshGameState());
   });
 });
