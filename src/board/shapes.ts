@@ -5,21 +5,26 @@ import type { GateSpec, Pocket, TigerSpec, Vec } from './types';
  * All points are relative to the centre of the catcher's mouth, y down.
  */
 
-export const TULIP_OPEN_HALF_WIDTH = 26;
+/** Field pins keep this far clear of a tulip's centre line (plus a margin) so a ball always has room. */
+export const TULIP_KEEP_OUT_HALF_WIDTH = 26;
 export const TULIP_CLOSED_HALF_WIDTH = 15;
-const TULIP_BASE = 11;
-const TULIP_TOP = -8;
-const TULIP_FLOOR = 18;
+export const TULIP_BASE = 11;
+/** The arms hinge here, below the centre of the mouth. Set with the arm length so the tulip is as easy to hit as it always was. */
+export const TULIP_FLOOR = 5;
+/** Length of an arm from hinge to tip; it is rigid, so the same open or shut. */
+export const TULIP_ARM = 14;
+/** Open, the arms lie out this far above flat (radians), so a ball that lands on one rolls in. */
+const TULIP_OPEN_TILT = (20 * Math.PI) / 180;
+export const TULIP_OPEN_HALF_WIDTH = TULIP_BASE + TULIP_ARM * Math.cos(TULIP_OPEN_TILT);
 
 /**
- * The two petals and the floor of a tulip, as one open chain from left tip to right tip.
- * Each petal is a rigid flap hinged at the end of the floor, so it is the same length open
- * or shut: opening only swings it outwards.
+ * The two arms and the floor of a tulip, as one open chain from left tip to right tip.
+ * Each arm is a rigid flap hinged at the end of the floor: shut it stands upright, open it
+ * swings out to lie nearly flat.
  */
 export function tulipOutline(open: boolean): Vec[] {
   const tip = open ? TULIP_OPEN_HALF_WIDTH : TULIP_CLOSED_HALF_WIDTH;
-  const length = Math.hypot(TULIP_CLOSED_HALF_WIDTH - TULIP_BASE, TULIP_FLOOR - TULIP_TOP);
-  const top = TULIP_FLOOR - Math.sqrt(length * length - (tip - TULIP_BASE) ** 2);
+  const top = TULIP_FLOOR - Math.sqrt(TULIP_ARM * TULIP_ARM - (tip - TULIP_BASE) ** 2);
   return [
     { x: -tip, y: top },
     { x: -TULIP_BASE, y: TULIP_FLOOR },

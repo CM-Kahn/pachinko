@@ -1,4 +1,4 @@
-import { TULIP_OPEN_HALF_WIDTH } from './shapes';
+import { TULIP_KEEP_OUT_HALF_WIDTH } from './shapes';
 import type { Board, BoardSpec, FieldItem, PinSpec, Pocket, Vec, Zone } from './types';
 
 const RAD = Math.PI / 180;
@@ -76,7 +76,7 @@ export function loadBoard(spec: BoardSpec): Board {
     kind: p.kind,
     x: p.x,
     y: p.y,
-    halfWidth: p.kind === 'tulip' ? TULIP_OPEN_HALF_WIDTH : p.kind === 'crown' ? 12 : (p.halfWidth ?? 24),
+    halfWidth: p.kind === 'tulip' ? TULIP_KEEP_OUT_HALF_WIDTH : p.kind === 'crown' ? 12 : (p.halfWidth ?? 24),
     opens: p.opens === 'all' ? tulipIds : (p.opens ?? []),
   }));
   const ids = new Set(pockets.map((p) => p.id));

@@ -4,13 +4,17 @@ import { PAYOUTS, snapLuck, type Settings } from '../settings';
 import { COLORS, FONT_STACK } from '../theme';
 import { chrome } from './draw';
 
-const CARD = { x: 90, y: 260, w: 720, h: 740 } as const;
+const CARD = { x: 90, y: 260, w: 720, h: 880 } as const;
 /** The luck slider's track, in cabinet design units. */
 export const LUCK_TRACK = { x0: CARD.x + 100, x1: CARD.x + CARD.w - 100, y: CARD.y + 370 } as const;
 export const SOUND_SWITCH = { x: CARD.x + CARD.w - 250, y: CARD.y + 128, w: 170, h: 72 } as const;
 /** The volume slider's track, between the Sound label and its switch. */
 export const VOLUME_TRACK = { x0: CARD.x + 250, x1: CARD.x + 420, y: CARD.y + 164 } as const;
-export const DONE_BUTTON = { x: CARD.x + CARD.w / 2 - 130, y: CARD.y + 626, w: 260, h: 72 } as const;
+export const DONE_BUTTON = { x: CARD.x + CARD.w / 2 - 130, y: CARD.y + 770, w: 260, h: 72 } as const;
+/** Puts both counters back to a fresh start; it asks for a second tap first. */
+export const RESET_BUTTON = { x: CARD.x + CARD.w - 76 - 224, y: CARD.y + 650, w: 224, h: 72 } as const;
+/** How long the reset button waits for its second tap. */
+const RESET_CONFIRM_MS = 3000;
 /** One button per payout choice, left to right. */
 export const PAYOUT_BUTTONS = PAYOUTS.map((value, i) => ({ value, x: CARD.x + 300 + i * 120, y: CARD.y + 506, w: 104, h: 72 }));
 
@@ -30,11 +34,15 @@ export class SettingsPanel extends Container {
   private readonly volumeKnob = new Graphics();
   private readonly volumeFill = new Graphics();
   private volumeDragging: number | null = null;
+  private readonly resetFace = new Graphics();
+  private readonly resetText = label('', 28, COLORS.ink, 4);
+  private resetArmed: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
     private readonly settings: Settings,
     private readonly onChange: (settings: Settings) => void,
     private readonly onClose: () => void,
+    private readonly onReset: () => void = () => undefined,
   ) {
     super();
     this.visible = false;
@@ -180,6 +188,28 @@ export class SettingsPanel extends Container {
       this.addChild(hit, t);
     }
 
+    // Reset counters: the first tap asks, a second tap within a few seconds does it.
+    const reset = label('COUNTERS', 32);
+    reset.anchor.set(0, 0.5);
+    reset.position.set(CARD.x + 80, RESET_BUTTON.y + 14);
+    const resetNote = label('BACK TO 250 BALLS,\n0 AWARDED', 20, 0x5c5244, 2);
+    resetNote.position.set(CARD.x + 80, RESET_BUTTON.y + 36);
+    this.resetFace.eventMode = 'static';
+    this.resetFace.cursor = 'pointer';
+    this.resetFace.hitArea = new Rectangle(RESET_BUTTON.x - 8, RESET_BUTTON.y - 8, RESET_BUTTON.w + 16, RESET_BUTTON.h + 16);
+    this.resetFace.on('pointertap', () => {
+      if (this.resetArmed === null) {
+        this.resetArmed = setTimeout(() => this.disarmReset(), RESET_CONFIRM_MS);
+      } else {
+        this.disarmReset();
+        this.onReset();
+      }
+      this.redraw();
+    });
+    this.resetText.anchor.set(0.5);
+    this.resetText.position.set(RESET_BUTTON.x + RESET_BUTTON.w / 2 + 2, RESET_BUTTON.y + RESET_BUTTON.h / 2);
+    this.addChild(reset, resetNote, this.resetFace, this.resetText);
+
     // Done.
     const b = DONE_BUTTON;
     const done = new Graphics()
@@ -214,7 +244,19 @@ export class SettingsPanel extends Container {
     this.visible = false;
     this.dragging = null;
     this.volumeDragging = null;
+    this.disarmReset();
     this.onClose();
+  }
+
+  /** True while the reset button is waiting for its second tap. */
+  get resetPending(): boolean {
+    return this.resetArmed !== null;
+  }
+
+  private disarmReset(): void {
+    if (this.resetArmed !== null) clearTimeout(this.resetArmed);
+    this.resetArmed = null;
+    this.redraw();
   }
 
   private drag(e: FederatedPointerEvent, settle: boolean): void {
@@ -273,6 +315,17 @@ export class SettingsPanel extends Container {
         .fill(chosen ? COLORS.teal : COLORS.cream);
       this.payoutTexts[i]!.style.fill = chosen ? COLORS.cream : COLORS.ink;
     });
+
+    const r = RESET_BUTTON;
+    const armed = this.resetArmed !== null;
+    this.resetFace
+      .clear()
+      .roundRect(r.x - 4, r.y - 4, r.w + 8, r.h + 8, r.h / 2 + 4)
+      .fill(chrome())
+      .roundRect(r.x, r.y, r.w, r.h, r.h / 2)
+      .fill(armed ? COLORS.neon : COLORS.cream);
+    this.resetText.text = armed ? 'TAP AGAIN' : 'RESET';
+    this.resetText.style.fill = armed ? COLORS.cream : COLORS.ink;
 
     const { x0, x1, y } = LUCK_TRACK;
     const mid = (x0 + x1) / 2;

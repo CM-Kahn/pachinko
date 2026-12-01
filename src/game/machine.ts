@@ -68,6 +68,16 @@ export class Machine {
     }
   }
 
+  /** Back to a fresh machine: every tulip shut, the bonus strip dark, nothing owed. */
+  reset(): void {
+    for (const id of [...this.open.keys()]) this.setTulip(id, false);
+    this.lights = 0;
+    this.bonusFlash = 0;
+    this.cheer = 0;
+    this.owed = 0;
+    this.trickle = 0;
+  }
+
   /** Advance time. Returns how many won balls dropped into the tray during it. */
   update(dt: number): number {
     if (this.bonusFlash > 0) this.bonusFlash = Math.max(0, this.bonusFlash - dt);

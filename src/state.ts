@@ -1,5 +1,5 @@
 export interface GameState {
-  /** Balls the player has left to shoot. */
+  /** Balls the player has left to shoot. Carries over between visits. */
   ballsRemaining: number;
   /** Total balls won on this device. Carries over between visits. */
   ballsAwarded: number;
@@ -19,31 +19,44 @@ function deviceStore(): Store | null {
   }
 }
 
-/** Balls Awarded from saved text; zero for anything missing or odd. */
-export function parseAwarded(text: string | null | undefined): number {
+function count(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
+}
+
+/**
+ * Progress from saved text. Anything missing or odd falls back to a fresh start: a full
+ * tray and nothing awarded. (Saves from before Balls Remaining was kept have only
+ * Balls Awarded, and get a full tray.)
+ */
+export function parseProgress(text: string | null | undefined): GameState {
+  let raw: unknown;
   try {
-    const raw: unknown = text ? JSON.parse(text) : null;
-    const n = (raw as { ballsAwarded?: unknown } | null)?.ballsAwarded;
-    return typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+    raw = text ? JSON.parse(text) : null;
   } catch {
-    return 0;
+    raw = null;
+  }
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  return { ballsRemaining: count(o.ballsRemaining) ?? STARTING_BALLS, ballsAwarded: count(o.ballsAwarded) ?? 0 };
+}
+
+/** The counters as the player left them on this device, or a fresh start. */
+export function newGameState(store: Store | null = deviceStore()): GameState {
+  try {
+    return parseProgress(store?.getItem(KEY));
+  } catch {
+    // Storage unavailable; start fresh.
+    return parseProgress(null);
   }
 }
 
-/** A fresh tray of balls, with Balls Awarded picked up from the last visit. */
-export function newGameState(store: Store | null = deviceStore()): GameState {
-  let ballsAwarded = 0;
-  try {
-    ballsAwarded = parseAwarded(store?.getItem(KEY));
-  } catch {
-    // Storage unavailable; start from zero.
-  }
-  return { ballsRemaining: STARTING_BALLS, ballsAwarded };
+/** Both counters back to a fresh start: a full tray and nothing awarded. */
+export function freshGameState(): GameState {
+  return parseProgress(null);
 }
 
 export function saveProgress(state: GameState, store: Store | null = deviceStore()): void {
   try {
-    store?.setItem(KEY, JSON.stringify({ ballsAwarded: state.ballsAwarded }));
+    store?.setItem(KEY, JSON.stringify({ ballsRemaining: count(state.ballsRemaining) ?? 0, ballsAwarded: count(state.ballsAwarded) ?? 0 }));
   } catch {
     // Not saved; nothing useful to do about it.
   }

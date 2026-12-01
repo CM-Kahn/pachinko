@@ -20,9 +20,13 @@ export const TUNING = {
   bumperRestitution: 0.85,
   /** Shot-to-shot variation in launch speed, as a fraction, so streams spread naturally. */
   launchJitter: 0.006,
-  /** A ball slower than this (units/s) for `stuckAfter` seconds gets a nudge. */
+  /**
+   * A ball slower than this (units/s) for `stuckAfter` seconds gets a sideways nudge, like a
+   * tap on the glass. Short enough that the pause is barely seen; sideways so the ball tips
+   * off the pins it is cradled on rather than hopping upwards.
+   */
   stuckSpeed: 14,
-  stuckAfter: 0.6,
+  stuckAfter: 0.25,
   maxBalls: 160,
   /** Windmills spin freely; this is how quickly they coast to a stop. */
   windmillDamping: 1.2,
@@ -42,6 +46,7 @@ export interface Ball {
   /** @internal Angle (radians) and angular speed while riding the guide rail. */ theta: number;
   /** @internal */ omega: number;
   /** @internal */ still: number;
+  /** @internal Nudges so far; each one goes the other way from the last. */ nudges: number;
 }
 
 export interface SimEvents {
@@ -246,6 +251,7 @@ export class Simulation {
       theta: Math.atan2(l.y, l.x),
       omega: speed / this.ridingRadius,
       still: 0,
+      nudges: 0,
     };
     this.balls.push(ball);
     return ball;
@@ -254,7 +260,7 @@ export class Simulation {
   /** Put a ball straight onto the board (used for tests and stress runs). */
   spawn(x: number, y: number, vx: number, vy: number, entered = true): Ball | null {
     if (this.balls.length >= TUNING.maxBalls) return null;
-    const ball: Ball = { id: this.nextId++, x, y, rotation: 0, entered, body: null, theta: 0, omega: 0, still: 0 };
+    const ball: Ball = { id: this.nextId++, x, y, rotation: 0, entered, body: null, theta: 0, omega: 0, still: 0, nudges: 0 };
     this.attach(ball, vx, vy);
     this.balls.push(ball);
     return ball;
@@ -390,14 +396,18 @@ export class Simulation {
       }
 
       // A ball can come to rest cradled on a row of pins; give it the tap a player would.
+      // The tap is sideways (a ball rolls up and over a pin on its own), first away from the
+      // middle of the board, then alternating if it lands in another cradle.
       const v = body.linvel();
       if (Math.hypot(v.x, v.y) * SCALE < TUNING.stuckSpeed) {
         ball.still += FIXED_DT;
         if (ball.still > TUNING.stuckAfter) {
           ball.still = 0;
           const m = body.mass();
-          const side = this.random() < 0.5 ? -1 : 1;
-          body.applyImpulse({ x: (side * m * (90 + this.random() * 90)) / SCALE, y: (-m * (140 + this.random() * 80)) / SCALE }, true);
+          const away = ball.x === 0 ? (this.random() < 0.5 ? -1 : 1) : Math.sign(ball.x);
+          const side = ball.nudges % 2 === 0 ? away : -away;
+          ball.nudges++;
+          body.applyImpulse({ x: (side * m * (150 + this.random() * 50)) / SCALE, y: 0 }, true);
         }
       } else {
         ball.still = 0;
