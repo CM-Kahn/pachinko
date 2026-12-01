@@ -204,8 +204,8 @@ export class BoardView extends Container {
         this.drawTulip(g, pocket, machine.isOpen(pocket.id));
         continue;
       }
-      // A rounded cup: a mitt for a paw, a little gold pot under the chin, enamel for the sides.
-      const body = pocket.kind === 'paw' ? TIGER.fur : pocket.kind === 'chin' ? COLORS.mustard : COLORS.teal;
+      // A rounded cup: a mitt for a paw; the chin and side pockets are the same little gold pot.
+      const body = pocket.kind === 'paw' ? TIGER.fur : COLORS.mustard;
       const round = pocket.kind === 'paw' ? 13 : 9;
       g.roundRect(x - hw - 2, y - 11 + 3, (hw + 2) * 2, 30, round).fill({ color: 0x000000, alpha: 0.16 });
       g.roundRect(x - hw - 3, y - 12, (hw + 3) * 2, 31, round).fill(body);
@@ -214,11 +214,9 @@ export class BoardView extends Container {
       if (pocket.kind === 'paw') {
         // Toe beans and a pad.
         g.circle(x - 9, y + 5, 3.4).circle(x, y + 3.5, 3.6).circle(x + 9, y + 5, 3.4).ellipse(x, y + 12, 7, 4).fill(TIGER.cream);
-      } else if (pocket.kind === 'chin') {
+      } else {
         // A paw print, so it reads as the tiger's own.
         g.circle(x - 6, y + 5, 2.4).circle(x, y + 3.5, 2.6).circle(x + 6, y + 5, 2.4).ellipse(x, y + 11, 5, 3.2).fill({ color: INK, alpha: 0.7 });
-      } else {
-        g.roundRect(x - hw, y + 4, hw * 2, 6, 3).fill(COLORS.cream);
       }
     }
   }
