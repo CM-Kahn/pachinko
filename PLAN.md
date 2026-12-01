@@ -59,12 +59,16 @@ avoid any surf/beach/starfish motif (that belongs to the inspiring app).
   his head (between the ears) or in the pocket under his chin **opens all the tulips**; a ball
   in either of his raised paws **opens the two tulips on that side**. When a ball finds him
   his hinged jaw drops open and the lamps behind his cheeks light for a moment.
-- **Tulips:** catchers with two rigid petals hinged on visible pivots. A catch flips a tulip
-  open or shut; open tulips are much easier to hit. **At least four tulips.**
+- **Tulips:** a gold plate screwed to the board with a paler raised front plate, and two rigid
+  triangular orange arms hinged at its sides. Shut, the arms stand upright; open, they lie out
+  flat with the point outermost. Straight edges only, and nothing black. A catch flips a tulip
+  open or shut; open tulips are much easier to hit. **At least four tulips.** The arm length
+  and hinge height in `src/board/shapes.ts` were set by simulation so the tulips are as easy
+  to hit as the earlier upright petals were; re-measure if they change.
 - **Windmills:** traditional round wheels with raised vanes, free-spinning, set turning by
   the balls. They sit in the upper and middle board, never near the bottom.
 - **Ball size:** balls are large enough that a pocket is only a little wider than a ball.
-- **Side pockets:** plain cups.
+- **Side pockets:** the same gold paw-print pot as the one under the tiger's chin.
 - **Bonus lights:** the strip across the top lights a bulb for each tulip catch; completing it
   gives a bonus.
 - **Out hole:** balls that miss everything drain at the bottom.

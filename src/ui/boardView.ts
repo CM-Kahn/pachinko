@@ -8,7 +8,19 @@ import { chrome, seeded } from './draw';
 
 const INK = 0x3a2416;
 const TIGER = { fur: 0xf4a23c, furShade: 0xd9822a, cream: 0xfff1d6, nose: 0xf07f86, blush: 0xf59a84, mouth: 0x8c2f2a, tongue: 0xf59aa0 };
-const TULIP = { petal: 0xe9574a, rib: 0xf79a86, inside: 0x2a1410, line: 0x7a231c, housing: 0xf3ead2 };
+/** Gold plate, paler raised front plate, translucent orange arms. Nothing is black. */
+const TULIP = {
+  plate: 0xe3b94f,
+  plateShine: 0xf7dc8c,
+  well: 0xb98a2e,
+  front: 0xf6e3a0,
+  frontShade: 0xd2a744,
+  edge: 0x7d5f22,
+  arm: 0xf47a2c,
+  armInset: 0xc9541a,
+  armLine: 0xa8430f,
+  armShine: 0xffd3a6,
+};
 
 export class BoardView extends Container {
   private readonly ballLayer = new Container();
@@ -222,22 +234,51 @@ export class BoardView extends Container {
   }
 
   /**
-   * A tulip as the mechanism it is: a housing set in the board, and two rigid petals hinged
-   * on pivots at its floor that swing outwards to open.
+   * A tulip as the mechanism it is: a gold plate screwed to the board, a raised front plate
+   * over the works, and two rigid triangular arms hinged at its sides. Shut, the arms stand
+   * upright; open, they lie out flat with the point outermost. Every edge is straight, and
+   * the inner edge of each arm is exactly the wall the ball meets.
    */
   private drawTulip(g: Graphics, pocket: Pocket, open: boolean): void {
     const { x, y } = pocket;
     const [tipL, baseL, baseR, tipR] = pocketOutline(pocket, open) as [{ x: number; y: number }, { x: number; y: number }, { x: number; y: number }, { x: number; y: number }];
     const by = y + baseL.y;
+    const T = TULIP;
+    const mirror = (pts: number[]): number[] => {
+      // Right-hand outline (pairs of dx, dy from top to bottom) mirrored into a closed shape.
+      const out: number[] = [];
+      for (let i = 0; i < pts.length; i += 2) out.push(x + pts[i]!, y + pts[i + 1]!);
+      for (let i = pts.length - 2; i >= 0; i -= 2) out.push(x - pts[i]!, y + pts[i + 1]!);
+      return out;
+    };
+    const moved = (pts: number[], dx: number, dy: number): number[] => pts.map((v, i) => v + (i % 2 ? dy : dx));
 
-    // Housing: the throat the ball drops into, and the body below it.
-    g.roundRect(x - 17, by - 6 + 3, 34, 26, 8).fill({ color: 0x000000, alpha: 0.16 });
-    g.roundRect(x - 17, by - 6, 34, 25, 8).fill(TULIP.housing);
-    g.roundRect(x - 17, by - 6, 34, 25, 8).stroke({ width: 2.6, color: INK, join: 'round' });
-    g.roundRect(x - 11, by + 7, 22, 5, 2.5).fill(COLORS.turquoise);
-    g.poly([x + tipL.x, y + tipL.y, x + baseL.x, by, x + baseR.x, by, x + tipR.x, y + tipR.y]).fill(TULIP.inside);
+    // Back plate: straight-sided, chamfered corners, a screw in each.
+    const back = mirror([13, -15, 18, -10, 18, 28, 13, 39]);
+    g.poly(moved(back, 2, 4)).fill({ color: 0x000000, alpha: 0.16 });
+    g.poly(back).fill(T.plate);
+    g.poly(back).stroke({ width: 2.2, color: T.edge, join: 'miter' });
+    g.poly(mirror([11.5, -12, 15, -8.5, 15, 26.5, 11.5, 35.5])).stroke({ width: 1, color: T.plateShine, alpha: 0.8, join: 'miter' });
+    for (const [sx, sy] of [[-13, -9.5], [13, -9.5], [-13, 31], [13, 31]] as const) {
+      g.circle(x + sx, y + sy, 2.1).fill(T.plateShine).circle(x + sx, y + sy, 2.1).stroke({ width: 1, color: T.edge });
+    }
 
-    // Petals: the inner edge is the wall the ball meets; the body of the flap lies outside it.
+    // The well between the arms, where the ball drops behind the front plate.
+    const well = mirror([10, -10, 10, baseL.y + 2]);
+    g.poly(well).fill(T.well);
+    g.poly(well).stroke({ width: 1.2, color: T.edge, join: 'miter' });
+
+    // Front plate: raised, paler, with a centre crease and three rivets.
+    const front = mirror([0, baseL.y - 1, 8, baseL.y + 4, 13, baseL.y + 12, 13, baseL.y + 22, 7, baseL.y + 28]);
+    g.poly(moved(front, 1.5, 2.5)).fill({ color: T.edge, alpha: 0.45 });
+    g.poly(front).fill(T.front);
+    g.poly(front).stroke({ width: 1.8, color: T.edge, join: 'miter' });
+    g.poly(mirror([0, baseL.y + 4, 6, baseL.y + 8, 9.5, baseL.y + 13.5, 9.5, baseL.y + 20.5, 5, baseL.y + 24.5])).stroke({ width: 1.1, color: T.frontShade, join: 'miter' });
+    // An embossed chevron and a single rivet.
+    g.moveTo(x - 6, by + 13).lineTo(x, by + 19).lineTo(x + 6, by + 13).stroke({ width: 1.6, color: T.frontShade, join: 'miter', cap: 'butt' });
+    g.circle(x, by + 7.5, 1.8).fill(T.plate).circle(x, by + 7.5, 1.8).stroke({ width: 0.9, color: T.edge });
+
+    // Arms: plain triangles, broad at the hinge and pointed at the tip.
     for (const [tip, base, side] of [
       [tipL, baseL, -1],
       [tipR, baseR, 1],
@@ -249,25 +290,17 @@ export class BoardView extends Container {
       const len = Math.hypot(dx, dy);
       const ux = dx / len;
       const uy = dy / len;
-      // The normal of the flap that points away from the middle of the tulip.
+      // The normal of the arm that points away from the middle of the tulip.
       const flip = uy * side > 0 ? 1 : -1;
       const nx = uy * flip;
       const ny = -ux * flip;
       const at = (along: number, out: number): [number, number] => [px + ux * along + nx * out, py + uy * along + ny * out];
-      const shape = (): void => {
-        const [ax, ay] = at(-3, 0);
-        const [bx, bY] = at(len + 3, 0);
-        const [c1x, c1y] = at(len * 0.75, 12);
-        const [c2x, c2y] = at(len * 0.1, 11);
-        g.moveTo(ax, ay).lineTo(bx, bY).quadraticCurveTo(c1x, c1y, ...at(len * 0.4, 9)).quadraticCurveTo(c2x, c2y, ax, ay).closePath();
-      };
-      shape();
-      g.fill(TULIP.petal);
-      shape();
-      g.stroke({ width: 2.2, color: TULIP.line, join: 'round' });
-      // A moulded rib along the flap, and the pivot it swings on.
-      g.moveTo(...at(len * 0.2, 4)).lineTo(...at(len * 0.85, 3.5)).stroke({ width: 1.8, color: TULIP.rib, cap: 'round' });
-      g.circle(px, py, 3.4).fill(chrome()).circle(px, py, 3.4).stroke({ width: 1.4, color: INK });
+      const arm = [...at(-2, 0), ...at(len + 6, 0), ...at(-2, 14)];
+      g.poly(arm).fill({ color: T.arm, alpha: 0.9 });
+      g.poly([...at(0.8, 2.6), ...at(len - 1, 2.6), ...at(0.8, 9.6)]).stroke({ width: 1.2, color: T.armInset, join: 'miter' });
+      g.poly(arm).stroke({ width: 1.8, color: T.armLine, join: 'miter' });
+      g.moveTo(...at(0, 1.2)).lineTo(...at(len + 1, 1.1)).stroke({ width: 1, color: T.armShine, alpha: 0.8, cap: 'butt' });
+      g.circle(...at(2.6, 5), 1.7).fill(T.plateShine).circle(...at(2.6, 5), 1.7).stroke({ width: 0.9, color: T.edge });
     }
   }
 
